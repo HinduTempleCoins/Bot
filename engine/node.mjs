@@ -76,8 +76,15 @@ async function main() {
   }
 
   // poll loop (~3s blocks on this Graphene fork)
+  // One catch-up at a time. Without this guard a long catch-up (e.g. after an L1 halt) got a new
+  // overlapping streamRange every 3s; on 2026-12-16 hundreds ran at once, pinned the CPU and hung the API.
+  let busy = false;
   setInterval(() => {
-    catchUp().catch((e) => console.warn('[engine] catchUp error:', e.message));
+    if (busy) return;
+    busy = true;
+    catchUp()
+      .catch((e) => console.warn('[engine] catchUp error:', e.message))
+      .finally(() => { busy = false; });
   }, 3000);
   console.log('[engine] streaming MELEK L1 every 3s…');
 }
