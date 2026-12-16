@@ -15,7 +15,7 @@
  */
 
 import { createHash } from 'node:crypto';
-import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, existsSync, renameSync } from 'node:fs';
 import { dirname } from 'node:path';
 
 export class State {
@@ -39,7 +39,11 @@ export class State {
     mkdirSync(dirname(this.file), { recursive: true });
     // include the computed state hash in the snapshot
     this.meta.stateHash = this.hash();
-    writeFileSync(this.file, this._serialize(), 'utf8');
+    // Atomic: write a temp file then rename over the real one. A direct overwrite on a full disk
+    // left state-mainnet.json truncated (2026-12-08) and the engine crash-looped for 8 days.
+    const tmp = `${this.file}.tmp`;
+    writeFileSync(tmp, this._serialize(), 'utf8');
+    renameSync(tmp, this.file);
   }
 
   collection(name) {
