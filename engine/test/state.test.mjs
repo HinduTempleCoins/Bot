@@ -248,3 +248,22 @@ test('constructor — missing file path leaves a clean empty state (no load atte
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('persist is atomic: leaves no temp file and the snapshot reloads', async (t) => {
+  const { mkdtempSync, existsSync: ex, readdirSync } = await import('node:fs');
+  const { join } = await import('node:path');
+  const { rmSync } = await import('node:fs');
+  const { fileURLToPath } = await import('node:url');
+  const { State: S } = await import('../lib/state.mjs');
+  const dir = mkdtempSync(join(fileURLToPath(new URL('.', import.meta.url)), '.atomic-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const f = join(dir, 'state.json');
+  const s = new S(f);
+  s.collection('balances').push({ account: 'a', symbol: 'X', balance: '1' });
+  s.meta.lastBlock = 7;
+  s.persist();
+  assert.equal(ex(`${f}.tmp`), false);
+  assert.deepEqual(readdirSync(dir), ['state.json']);
+  const r = new S(f);
+  assert.equal(r.meta.lastBlock, 7);
+});
